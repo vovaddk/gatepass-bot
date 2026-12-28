@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from html import unescape
+from ipaddress import ip_address
 from pathlib import Path as FilePath
 from typing import Annotated, Any
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -190,8 +191,12 @@ class Site:
         peer = request.client.host if request.client else "unknown"
         proxy = self.settings.panel_trusted_proxy
         if proxy and peer == proxy:
-            chain = request.headers.get("x-forwarded-for", "").split(",")
-            return chain[-1].strip()[:64] or peer
+            # Some proxies add a line of their own and leave the visitor's line above it.
+            chain = ",".join(request.headers.getlist("x-forwarded-for")).split(",")
+            try:
+                return str(ip_address(chain[-1].strip()))
+            except ValueError:
+                return peer
         return peer
 
     async def viewer(self, request: Request) -> Account:

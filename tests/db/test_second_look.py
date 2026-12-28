@@ -400,6 +400,55 @@ async def test_free_days_do_not_block_a_renewal_that_asks_first(world: World) ->
     assert renewal.ok
 
 
+@pytest.mark.parametrize(("ended", "days"), [("canceled", 30), ("stopped", 30), ("unheard", 40)])
+async def test_the_link_of_a_subscription_that_ended(world: World, ended: str, days: int) -> None:
+    """Its price and terms may be old by now, and paying would start a new subscription."""
+    plan = await world.plan(await world.link(), recurring=True)
+    ann = world.telegram.person(1, "Ann")
+    first = await world.member(ann, plan)
+    link = world.telegram.last_invoice(ann)
+    if ended == "stopped":
+        await ask_back(world, ann, first)
+    else:
+        world.telegram.change_subscription(first, "canceled")
+    if ended == "canceled":
+        await world.quiet()  # otherwise the bot is off, and Telegram drops the news after a day
+    await world.later(days=days)
+    state = await world.value("select state from subscriptions")
+    assert state == ("active" if ended == "unheard" else ended)
+    again = world.telegram.check_out(ann, link)
+    await world.quiet()
+    assert not again.ok
+    assert "out of date" in str(again.error)
+
+
+async def test_one_link_paid_on_two_devices(world: World) -> None:
+    """Telegram then renews two subscriptions. The bot has to end each of them."""
+    plan = await world.plan(await world.link(), recurring=True)
+    ann = world.telegram.person(1, "Ann")
+    phone = await world.check_out(ann, plan)
+    laptop = world.telegram.check_out(ann, phone.invoice)
+    await world.quiet()
+    first, second = world.telegram.charge(phone), world.telegram.charge(laptop)
+    await world.quiet()
+    subscriptions = world.telegram.subscriptions
+    assert subscriptions[first]["stopped_by_bot"], "one is enough"
+    assert not subscriptions[second]["stopped_by_bot"]
+    # Telegram names only the invoice, so this news may be about either of them.
+    world.telegram.change_subscription(first, "canceled")
+    await ask_back(world, ann, second)
+    assert subscriptions[second]["stopped_by_bot"]
+
+
+async def ask_back(world: World, person: int, charge: str) -> None:
+    async with world.pool.acquire() as conn, conn.transaction():
+        await lock_person(conn, person)
+        assert await ask_for_refund(
+            conn, world.clock.now(), person, charge, actor="owner", reason="asked"
+        )
+    await world.quiet()
+
+
 async def test_one_code_and_two_open_invoices(world: World) -> None:
     plan = await world.plan(await world.link())
     await world.pool.execute(

@@ -176,6 +176,28 @@ async def test_the_address_behind_a_proxy(world: World) -> None:
     assert keys == {"6.6.6.6", "6.6.6.6 x", "2.2.2.2", "2.2.2.2 x"}
 
 
+@pytest.mark.parametrize(
+    ("lines", "counted"),
+    [
+        (["1.1.1.1", "2.2.2.2"], "2.2.2.2"),
+        (["1.1.1.1", "nonsense"], "127.0.0.1"),
+        ([], "127.0.0.1"),
+    ],
+)
+async def test_a_proxy_that_adds_a_line_of_its_own(
+    world: World, lines: list[str], counted: str
+) -> None:
+    """The visitor writes the first line, so it must not decide whose tries are counted."""
+    await account(world)
+    visitor = Visitor(world, address="127.0.0.1", panel_trusted_proxy="127.0.0.1")
+    await visitor.http.post(
+        "/login", data={"login": "x", "password": "y"},
+        headers=[("x-forwarded-for", line) for line in lines],
+    )  # fmt: skip
+    keys = {r["key"] for r in await world.pool.fetch("select key from login_attempts")}
+    assert keys == {counted, f"{counted} x"}
+
+
 async def test_sessions_end(world: World) -> None:
     visitor = await owner(world)
     old = dict(visitor.http.cookies)

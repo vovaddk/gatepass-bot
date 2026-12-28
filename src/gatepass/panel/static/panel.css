@@ -244,8 +244,9 @@ details.act[open] { flex-basis: 100%; padding: 0.25rem 1rem 1rem; background: va
 .tip { position: absolute; inset-block-end: 100%; z-index: 2; padding: 0.5rem 0.75rem; background: var(--ink); color: var(--ground); border-radius: var(--radius); font-size: 0.8125rem; white-space: nowrap; visibility: hidden; opacity: 0; transition: opacity 0.15s; pointer-events: none; }
 .tip b { display: block; }
 .columns li:hover .tip { visibility: visible; opacity: 1; }
-.columns li:nth-child(-n + 2) .tip { inset-inline-start: 0; }
-.columns li:nth-last-child(-n + 2) .tip { inset-inline-end: 0; }
+/* On a phone a column is narrow, so a centred tip near the side would reach past the screen. */
+.columns li:nth-child(-n + 4) .tip { inset-inline-start: 0; }
+.columns li:nth-last-child(-n + 4) .tip { inset-inline-end: 0; }
 .columns li:hover svg { opacity: 0.8; }
 @media (width < 30rem) { .columns li:nth-child(even) .tick { display: none; } }
 

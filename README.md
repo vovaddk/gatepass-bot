@@ -48,6 +48,7 @@ Selling is easy. The trouble is in what happens at the same moment.
 | Moment | What must not happen | What happens here |
 | --- | --- | --- |
 | A payment arrives while the bot is removing that person | They have paid and are outside | The bot looks again right before the call. If the call is already on its way, it sends a new invitation at once |
+| Somebody pays the link of a subscription that has ended | They get the old price, and a refund stops the wrong subscription | An ended subscription needs a new order. If one link is paid on two devices, the older subscription is stopped |
 | A refund arrives while they are joining | They are inside for free | The approval is checked again after Telegram's answer |
 | Telegram repeats a payment, or tells about it a day late | 60 days for one payment | The charge id can be in the book once |
 | Telegram's answer gets lost | The bot removes twice, or refunds twice | Before it repeats a removal, the bot asks where the person is now. A second refund of the same payment is refused by Telegram |
@@ -140,7 +141,7 @@ bot process per database: a second one refuses to start. Behind a proxy, set
 
 ## What was checked
 
-- 341 tests without a browser: the arithmetic of access with random histories (Hypothesis), and
+- 348 tests without a browser: the arithmetic of access with random histories (Hypothesis), and
   the whole bot against the stand-in and a real PostgreSQL server.
 - Each call to Telegram on the way from the first message to the removal, and the refund: with a lost
   request, a lost answer, 429 and an error 500.
@@ -150,7 +151,9 @@ bot process per database: a second one refuses to start. Behind a proxy, set
 - The tests themselves: 26 important lines were broken on purpose, one at a time, and every time a
   test noticed.
 - A second pair of eyes: an independent review found 16 mistakes, and then five more in the
-  corrections. All are corrected, and the ones in the code have tests in `tests/db/test_second_look.py` or beside it.
+  corrections. An automated security review then found three: two about old subscription links and one
+  about addresses behind a proxy. All are corrected, and the ones in the code have tests in
+  `tests/db/test_second_look.py` or beside it.
 
 Run it yourself:
 

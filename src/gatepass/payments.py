@@ -37,6 +37,7 @@ class Payment:
     happened_at: datetime
     source: str
     paid_until: datetime | None = None
+    starts_subscription: bool = False
 
 
 async def record_payment(
@@ -74,6 +75,8 @@ async def record_payment(
             person_id=person["id"], paid=payment.stars, expected=order["stars"],
         )  # fmt: skip
     if order["recurring"]:
+        if payment.starts_subscription:
+            await _replace_subscription(conn, now, order, payment.charge_id)
         await conn.execute(
             "insert into subscriptions (order_id, person_id, plan_id, first_charge_id, state,"
             " updated_at) values ($1, $2, $3, $4, 'active', $5)"
@@ -93,6 +96,28 @@ async def record_payment(
         await _stop_paying_for_what_is_owned(conn, now, voice, person, order["plan_id"])
     await settle(conn, now, person["id"], reason="payment", invite=True)
     return True
+
+
+async def _replace_subscription(conn: Conn, now: datetime, order: Row, charge_id: str) -> None:
+    """One link was paid twice, so Telegram now renews two subscriptions. Keep the newer one."""
+    older = await conn.fetchrow(
+        "select first_charge_id, state from subscriptions where order_id = $1 for update",
+        order["id"],
+    )
+    if older is None or older["first_charge_id"] == charge_id:
+        return
+    if older["state"] != "stopped":
+        await _stop(conn, now, order["person_id"], older["first_charge_id"])
+    await conn.execute(
+        "update subscriptions set first_charge_id = $2 where order_id = $1", order["id"], charge_id
+    )
+
+
+async def _stop(conn: Conn, now: datetime, person_id: int, first_charge_id: str) -> None:
+    await enqueue(
+        conn, now, "stop_subscription", lane=f"person:{person_id}", person_id=person_id,
+        data={"charge_id": first_charge_id},
+    )  # fmt: skip
 
 
 async def _thank(
@@ -224,18 +249,21 @@ async def record_refund(
 
 
 async def stop_subscriptions(conn: Conn, now: datetime, person_id: int, plan_id: int) -> int:
-    """Telegram must not go on charging for access that the bot has closed."""
+    """Telegram must not go on charging for access that the bot has closed.
+
+    A canceled one is stopped as well: the person could switch it on again, and Telegram's news
+    names only the invoice. Returns how many were still going to renew.
+    """
     rows = await conn.fetch(
-        "update subscriptions set state = 'stopped', updated_at = $3 where person_id = $1"
-        " and plan_id = $2 and state in ('active', 'failed') returning first_charge_id",
+        "with old as (select order_id, state from subscriptions where person_id = $1"
+        " and plan_id = $2 and state <> 'stopped' for update)"
+        " update subscriptions s set state = 'stopped', updated_at = $3 from old"
+        " where s.order_id = old.order_id returning s.first_charge_id, old.state as was",
         person_id, plan_id, now,
     )  # fmt: skip
     for row in rows:
-        await enqueue(
-            conn, now, "stop_subscription", lane=f"person:{person_id}", person_id=person_id,
-            data={"charge_id": row["first_charge_id"]},
-        )  # fmt: skip
-    return len(rows)
+        await _stop(conn, now, person_id, row["first_charge_id"])
+    return sum(row["was"] != "canceled" for row in rows)
 
 
 async def _stop_paying_for_what_is_owned(

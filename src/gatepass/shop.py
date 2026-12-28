@@ -15,6 +15,8 @@ from gatepass.settle import settle
 ORDER_LIFE = timedelta(hours=1)
 PROMO_HOLD = timedelta(minutes=15)  # between our yes and the news about the payment
 MAX_QUESTIONS = 5  # one person must not bury the questions of all the others
+RENEWAL_FROM = timedelta(days=PERIOD_DAYS - 2)  # since the last paid month began
+RENEWAL_UNTIL = timedelta(days=PERIOD_DAYS + 7)
 CHECKOUT_LIMIT = timedelta(seconds=9)  # Telegram waits for ten
 
 
@@ -166,13 +168,20 @@ async def _problem(
         return "checkout.price"
     if order["owned"]:
         return "checkout.forever"
+    if order["recurring"] and order["subscription"] in ("canceled", "stopped"):
+        # Its link still works in Telegram. Paying there would start a new subscription with
+        # the old price and the old terms, so it needs a new order like any other purchase.
+        return "checkout.expired"
     if order["state"] == "paid":
         # The documentation does not say whether a renewal asks first. If it does, let it pass
         # when the last paid month is nearly over, and refuse a second payment before that.
         # Free days on top of it do not matter: Telegram counts its own thirty.
         last = order["last_paid"]
-        near_the_end = last is None or now > last + timedelta(days=PERIOD_DAYS - 2)
-        return None if order["recurring"] and near_the_end else "checkout.paid"
+        if not order["recurring"] or last is None or now <= last + RENEWAL_FROM:
+            return "checkout.paid"
+        # Long after the end nothing is being renewed. The person canceled while the bot was off,
+        # and Telegram keeps such news for one day only.
+        return None if now <= last + RENEWAL_UNTIL else "checkout.expired"
     if now >= order["expires_at"]:
         return "checkout.expired"
     if await find_plan(conn, order["plan_id"]) is None:

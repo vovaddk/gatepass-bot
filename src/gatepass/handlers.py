@@ -84,6 +84,7 @@ async def paid(message: Message, conn: Conn, now: datetime, voice: Voice, person
             charge_id=payment.telegram_payment_charge_id, payload=payment.invoice_payload,
             stars=payment.total_amount, happened_at=message.date, source="update",
             paid_until=datetime.fromtimestamp(until, UTC) if until else None,
+            starts_subscription=bool(payment.is_first_recurring),
         ),
     )  # fmt: skip
 
