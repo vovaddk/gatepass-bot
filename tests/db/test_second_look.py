@@ -440,6 +440,46 @@ async def test_one_link_paid_on_two_devices(world: World) -> None:
     assert subscriptions[second]["stopped_by_bot"]
 
 
+async def test_the_second_subscription_is_found_in_the_book_of_stars(world: World) -> None:
+    """The news about it was lost, and the book does not say that a subscription began."""
+    plan = await world.plan(await world.link(), recurring=True)
+    ann = world.telegram.person(1, "Ann")
+    phone = await world.check_out(ann, plan)
+    laptop = world.telegram.check_out(ann, phone.invoice)
+    await world.quiet()
+    first = world.telegram.charge(phone)
+    second = world.telegram.charge(laptop, tell=False)
+    await world.later(minutes=31)
+    subscriptions = world.telegram.subscriptions
+    assert subscriptions[first]["stopped_by_bot"]
+    assert not subscriptions[second]["stopped_by_bot"]
+    await ask_back(world, ann, second)
+    assert subscriptions[second]["stopped_by_bot"]
+
+
+@pytest.mark.parametrize("refunded", [False, True])
+async def test_the_book_of_stars_was_read_before_the_news(world: World, refunded: bool) -> None:
+    plan = await world.plan(await world.link(), recurring=True)
+    ann = world.telegram.person(1, "Ann")
+    first = await world.member(ann, plan)
+    await world.later(days=29)
+    again = world.telegram.check_out(ann, world.telegram.last_invoice(ann))
+    await world.quiet()
+    second = world.telegram.charge(again)
+    _, _, news = world.telegram.updates.pop()
+    await world.later(minutes=31)
+    assert await world.value("select count(*) from ledger where kind = 'payment'") == 2
+    if refunded:
+        await ask_back(world, ann, second)
+    kind = next(key for key in news if key != "update_id")
+    world.telegram.push(kind, news[kind])
+    await world.quiet()
+    subscriptions = world.telegram.subscriptions
+    assert subscriptions[first]["stopped_by_bot"]
+    assert subscriptions[second]["stopped_by_bot"] == refunded
+    assert await world.value("select count(*) from ledger where kind = 'payment'") == 2
+
+
 async def ask_back(world: World, person: int, charge: str) -> None:
     async with world.pool.acquire() as conn, conn.transaction():
         await lock_person(conn, person)

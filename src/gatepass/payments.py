@@ -1,7 +1,7 @@
 """Money that came in and went back. Telegram's payment id makes every entry unique."""
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 from uuid import UUID
 
 from gatepass.access import raise_attention, recompute, record
@@ -60,6 +60,12 @@ async def record_payment(
         paid_until=payment.paid_until, happened_at=payment.happened_at,
         source=payment.source, actor="telegram",
     )  # fmt: skip
+    if order["recurring"] and (
+        payment.starts_subscription or await _close_to_another(conn, order_id, payment)
+    ):
+        # Also for a payment that is already in the ledger: the book of stars does not say that
+        # a subscription began, and it may have been read before this news came.
+        await _keep_newest_subscription(conn, now, order, payment.charge_id, known=entry_id is None)
     if entry_id is None:
         return False
 
@@ -75,8 +81,6 @@ async def record_payment(
             person_id=person["id"], paid=payment.stars, expected=order["stars"],
         )  # fmt: skip
     if order["recurring"]:
-        if payment.starts_subscription:
-            await _replace_subscription(conn, now, order, payment.charge_id)
         await conn.execute(
             "insert into subscriptions (order_id, person_id, plan_id, first_charge_id, state,"
             " updated_at) values ($1, $2, $3, $4, 'active', $5)"
@@ -98,25 +102,46 @@ async def record_payment(
     return True
 
 
-async def _replace_subscription(conn: Conn, now: datetime, order: Row, charge_id: str) -> None:
-    """One link was paid twice, so Telegram now renews two subscriptions. Keep the newer one."""
-    older = await conn.fetchrow(
+async def _close_to_another(conn: Conn, order_id: UUID | None, payment: Payment) -> bool:
+    """Two payments of one order within a day are two subscriptions: a renewal takes a month."""
+    return bool(
+        await conn.fetchval(
+            "select true from ledger where order_id = $1 and kind = 'payment' and charge_id <> $2"
+            " and happened_at between $3 and $4 limit 1",
+            order_id, payment.charge_id,
+            payment.happened_at - timedelta(days=1), payment.happened_at + timedelta(days=1),
+        )
+    )  # fmt: skip
+
+
+async def _keep_newest_subscription(
+    conn: Conn, now: datetime, order: Row, charge_id: str, *, known: bool
+) -> None:
+    """One link was paid twice, so Telegram renews two subscriptions. Stop the older one."""
+    current = await conn.fetchrow(
         "select first_charge_id, state from subscriptions where order_id = $1 for update",
         order["id"],
     )
-    if older is None or older["first_charge_id"] == charge_id:
+    if current is None or current["first_charge_id"] == charge_id:
         return
-    if older["state"] != "stopped":
-        await _stop(conn, now, order["person_id"], older["first_charge_id"])
-    await conn.execute(
-        "update subscriptions set first_charge_id = $2 where order_id = $1", order["id"], charge_id
+    newest, older = await conn.fetch(
+        "select charge_id from ledger where kind = 'payment' and charge_id = any($1)"
+        " order by happened_at desc, id desc",
+        [charge_id, current["first_charge_id"]],
     )
+    await _stop(conn, now, order["person_id"], older["charge_id"])
+    if known and current["state"] == "stopped":
+        await _stop(conn, now, order["person_id"], newest["charge_id"])
+    await conn.execute(
+        "update subscriptions set first_charge_id = $2 where order_id = $1",
+        order["id"], newest["charge_id"],
+    )  # fmt: skip
 
 
 async def _stop(conn: Conn, now: datetime, person_id: int, first_charge_id: str) -> None:
     await enqueue(
         conn, now, "stop_subscription", lane=f"person:{person_id}", person_id=person_id,
-        data={"charge_id": first_charge_id},
+        key=f"stop:{first_charge_id}", data={"charge_id": first_charge_id},
     )  # fmt: skip
 
 

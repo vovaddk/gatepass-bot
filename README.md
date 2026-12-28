@@ -141,7 +141,7 @@ bot process per database: a second one refuses to start. Behind a proxy, set
 
 ## What was checked
 
-- 348 tests without a browser: the arithmetic of access with random histories (Hypothesis), and
+- 351 tests without a browser: the arithmetic of access with random histories (Hypothesis), and
   the whole bot against the stand-in and a real PostgreSQL server.
 - Each call to Telegram on the way from the first message to the removal, and the refund: with a lost
   request, a lost answer, 429 and an error 500.
@@ -151,8 +151,8 @@ bot process per database: a second one refuses to start. Behind a proxy, set
 - The tests themselves: 26 important lines were broken on purpose, one at a time, and every time a
   test noticed.
 - A second pair of eyes: an independent review found 16 mistakes, and then five more in the
-  corrections. An automated security review then found three: two about old subscription links and one
-  about addresses behind a proxy. All are corrected, and the ones in the code have tests in
+  corrections. An automated security review then found four: three about paying one
+  subscription link twice and one about addresses behind a proxy. All are corrected, and the ones in the code have tests in
   `tests/db/test_second_look.py` or beside it.
 
 Run it yourself:
