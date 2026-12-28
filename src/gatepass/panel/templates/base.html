@@ -1,0 +1,44 @@
+{% import "parts.html" as ui with context %}
+<!doctype html>
+<html lang="{{ lang }}" data-theme="{{ theme }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="{{ 'light dark' if theme == 'auto' else theme }}">
+<meta name="robots" content="noindex">
+<title>{% if form.errors %}{{ t("form.title") }}: {% endif %}{% block title %}{% endblock %} · Gatepass</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/panel.css">
+</head>
+<body{% if not who %} class="outside"{% endif %}>
+<a class="skip" href="#content">{{ t("skip") }}</a>
+{% if who %}
+<header class="rail">
+  <a class="mark" href="/"><svg viewBox="0 0 30 18" width="30" height="18" aria-hidden="true"><path d="M3 1h20l5 4v8l-5 4H3a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z" fill="currentColor"/><circle cx="7" cy="9" r="2.4" class="hole"/></svg>Gatepass</a>
+  <button class="burger" type="button" popovertarget="menu">{{ ui.icon("menu") }}{{ t("menu") }}{% if waiting.values()|sum %}<span class="count">{{ waiting.values()|sum }}</span>{% endif %}</button>
+  <div id="menu" class="menu" popover="auto">
+    <nav aria-label="{{ t('menu.label') }}">
+      {% for group in [["/", "/people", "/support"], ["/payments", "/plans", "/codes"], ["/chats", "/removals"], ["/journal", "/terms", "/team"]] %}
+      <ul>
+        {% for link in group %}
+        {% set name = link[1:] or "overview" %}
+        {% set here = path == link or (link != "/" and path.startswith(link)) %}
+        <li><a href="{{ link }}"{% if here %} aria-current="{{ 'page' if path == link else 'true' }}"{% endif %}>{{ t("nav." ~ name) }}{% if waiting.get(name) %} <span class="count">{{ waiting[name] }}<span class="unseen"> {{ t("nav.waiting") }}</span></span>{% endif %}</a></li>
+        {% endfor %}
+      </ul>
+      {% endfor %}
+    </nav>
+    <div class="me">
+      {{ ui.look() }}
+      <form method="post" action="/logout"><span class="login">{{ who.login }}</span><button class="quiet">{{ t("logout") }}</button></form>
+    </div>
+  </div>
+</header>
+{% endif %}
+<main id="content" tabindex="-1">
+{% if done %}<p class="notice" role="status">{{ ui.icon("check") }}{{ t(done) }}</p>{% endif %}
+{% if form.errors and who %}<p class="notice bad" role="alert">{{ ui.icon("warn") }}{{ t("form.wrong") }}</p>{% endif %}
+{% block content %}{% endblock %}
+</main>
+</body>
+</html>

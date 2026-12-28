@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.overview") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.overview") }}</h1>
+
+{% if not (set_up.chats and set_up.plans and set_up.terms) %}
+<section class="setup" aria-labelledby="setup">
+  <h2 id="setup">{{ t("setup.title") }}</h2>
+  <ol>
+    <li{% if set_up.chats %} class="ready"{% endif %}><b>{{ t("setup.chats") }}</b> {{ t("setup.chats.help") }}</li>
+    <li{% if set_up.plans %} class="ready"{% endif %}><b><a href="/plans">{{ t("setup.plans") }}</a></b> {{ t("setup.plans.help") }}</li>
+    <li{% if set_up.terms %} class="ready"{% endif %}><b><a href="/terms">{{ t("setup.terms") }}</a></b> {{ t("setup.terms.help") }}</li>
+  </ol>
+</section>
+{% endif %}
+
+{% if matters %}
+<section aria-labelledby="matters">
+  <h2 id="matters">{{ t("matters.title") }}</h2>
+  <ul class="matters">
+    {% for m in matters %}
+    <li>
+      {{ ui.icon("stop" if m.kind == "removals_held" else "warn") }}
+      <div>
+        <p><b>{{ t("matter." ~ m.kind) }}</b>{% if m.name %} · <a href="/people/{{ m.details.person_id }}">{{ m.name }}</a>{% endif %}{% if m.title %} · {{ m.title }}{% endif %}
+        <span class="when">{{ moment(m.created_at) }}</span></p>
+        <p>{{ t("matter." ~ m.kind ~ ".help", stars=m.details.get("stars", 0), paid=m.details.get("paid", 0), expected=m.details.get("expected", 0)) }}</p>
+        {% if m.details.get("error") %}<p class="code">{{ m.details.error }}</p>{% endif %}
+      </div>
+      {% if m.kind == "removals_held" %}<a class="button main" href="/removals">{{ t("matter.look") }}</a>
+      {% elif m.kind == "unmatched_payment" %}<a class="button main" href="/payments">{{ t("matter.look") }}</a>
+      {% else %}
+      <div class="row">
+        {% if m.kind == "update_failed" and owner %}<form method="post" action="/attention/{{ m.id }}/retry">{{ ui.sealed() }}<button>{{ t("matter.retry") }}</button></form>{% endif %}
+        {% if owner or not m.kind.startswith("unmatched") %}<form method="post" action="/attention/{{ m.id }}/close">{{ ui.sealed() }}<button>{{ t("matter.close") }}</button></form>{% endif %}
+      </div>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="inside" aria-labelledby="inside">
+  <h2 id="inside">{{ t("inside.title") }}</h2>
+  <p class="lead"><span class="big">{{ number(people.everyone) }}</span> {{ t("inside.people", n=people.everyone) }}{% if people.renewing %}, {{ t("inside.renewing", n=people.renewing) }}{% endif %}</p>
+  {% if people.everyone %}
+  <svg class="share" width="100%" height="28" aria-hidden="true">
+    {% set ns = namespace(x=0) %}
+    {% for kind, count in [("payment", people.paid), ("grant", people.granted), ("trial", people.trial), ("grace", people.grace)] %}
+    {% if count %}<rect class="b-{{ kind }}" x="{{ '%.2f'|format(ns.x) }}%" y="0" height="28" width="{{ '%.2f'|format(100 * count / people.everyone) }}%"/>{% if ns.x %}<line class="seam" x1="{{ '%.2f'|format(ns.x) }}%" x2="{{ '%.2f'|format(ns.x) }}%" y1="0" y2="28"/>{% endif %}{% set ns.x = ns.x + 100 * count / people.everyone %}{% endif %}
+    {% endfor %}
+  </svg>
+  {% endif %}
+  <ul class="legend">
+    {% for kind, count in [("payment", people.paid), ("grant", people.granted), ("trial", people.trial), ("grace", people.grace)] %}
+    <li><svg width="14" height="14" aria-hidden="true"><rect class="b-{{ kind }}" width="14" height="14" rx="3"/></svg>{{ t("basis." ~ kind) }} <b class="num">{{ number(count) }}</b></li>
+    {% endfor %}
+  </ul>
+</section>
+
+<div class="two">
+<section aria-labelledby="money">
+  <h2 id="money">{{ t("money.title") }}</h2>
+  <p class="lead">{{ t("money.lead", stars=months[-1].received - months[-1].returned) }}</p>
+  <ol class="columns" aria-hidden="true">
+    {% for m in months %}
+    {% set h = (140 * m.received / tallest)|round|int %}
+    <li><svg width="100%" height="140"><rect class="b-payment" x="0" y="{{ 140 - h }}" width="100%" height="{{ h }}" rx="3"/>{% if h > 4 %}<rect class="b-payment" x="0" y="{{ 140 - h + 4 }}" width="100%" height="{{ h - 4 }}"/>{% endif %}</svg>
+      <span class="tick">{{ t("month." ~ m.first_day.month) }}</span>
+      <span class="tip"><b>{{ t("month." ~ m.first_day.month) }} {{ m.first_day.year }}</b>{{ t("money.received") }}: {{ number(m.received) }}<br>{{ t("money.returned") }}: {{ number(m.returned) }}<br>{{ t("money.payments") }}: {{ number(m.payments) }}</span></li>
+    {% endfor %}
+  </ol>
+  <details><summary>{{ t("as_table") }}</summary>
+    <div class="scroll" tabindex="0" role="group" aria-labelledby="money"><table>
+      <thead><tr><th scope="col">{{ t("money.month") }}</th><th scope="col" class="n">{{ t("money.received") }}</th><th scope="col" class="n">{{ t("money.returned") }}</th><th scope="col" class="n">{{ t("money.payments") }}</th></tr></thead>
+      <tbody>{% for m in months|reverse %}<tr><th scope="row">{{ t("month." ~ m.first_day.month) }} {{ m.first_day.year }}</th><td class="n">{{ number(m.received) }}</td><td class="n">{{ number(m.returned) }}</td><td class="n">{{ number(m.payments) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+  <p class="hint">{{ t("money.note") }}</p>
+</section>
+
+<section aria-labelledby="ahead">
+  <h2 id="ahead">{{ t("ahead.title") }}</h2>
+    {% set peak = namespace(v=1) %}{% for d in ahead %}{% if d.ending + d.renewing > peak.v %}{% set peak.v = d.ending + d.renewing %}{% endif %}{% endfor %}
+  <p class="lead">{{ t("ahead.lead", n=ahead|map(attribute="ending")|sum) }}</p>
+  <ol class="columns" aria-hidden="true">
+    {% for d in ahead %}
+    {% set low = (140 * d.renewing / peak.v)|round|int %}{% set high = (140 * d.ending / peak.v)|round|int %}
+    <li><svg width="100%" height="142">{% if low %}<rect class="b-payment" x="0" y="{{ 142 - low }}" width="100%" height="{{ low }}"/>{% endif %}{% if high %}<rect class="b-leaving" x="0" y="{{ 142 - low - high - (2 if low else 0) }}" width="100%" height="{{ high }}"/>{% endif %}</svg>
+      <span class="tick">{{ d.day.day }}</span>
+      <span class="tip"><b>{{ d.day.day }} {{ t("month." ~ d.day.month) }}</b>{{ t("ahead.ending") }}: {{ d.ending }}<br>{{ t("ahead.renewing") }}: {{ d.renewing }}</span></li>
+    {% endfor %}
+  </ol>
+  <ul class="legend">
+    <li><svg width="14" height="14" aria-hidden="true"><rect class="b-leaving" width="14" height="14" rx="3"/></svg>{{ t("ahead.ending") }}</li>
+    <li><svg width="14" height="14" aria-hidden="true"><rect class="b-payment" width="14" height="14" rx="3"/></svg>{{ t("ahead.renewing") }}</li>
+  </ul>
+  <details><summary>{{ t("as_table") }}</summary>
+    <div class="scroll" tabindex="0" role="group" aria-labelledby="ahead"><table>
+      <thead><tr><th scope="col">{{ t("ahead.day") }}</th><th scope="col" class="n">{{ t("ahead.ending") }}</th><th scope="col" class="n">{{ t("ahead.renewing") }}</th></tr></thead>
+      <tbody>{% for d in ahead %}<tr><th scope="row">{{ d.day.day }} {{ t("month." ~ d.day.month) }}</th><td class="n">{{ d.ending }}</td><td class="n">{{ d.renewing }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
+</section>
+</div>
+
+<section aria-labelledby="kept">
+  <h2 id="kept">{{ t("kept.title") }}</h2>
+  <p class="hint">{{ t("kept.note") }}</p>
+  {% if cohorts %}
+  <div class="scroll" tabindex="0" role="group" aria-labelledby="kept"><table class="heat">
+    <thead><tr><th scope="col">{{ t("kept.first") }}</th><th scope="col" class="n">{{ t("kept.size") }}</th>{% for n in range(1, 7) %}<th scope="col" class="n">{{ t("kept.after", n=n) }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for c in cohorts %}<tr><th scope="row">{{ t("month." ~ c.first_day.month) }} {{ c.first_day.year }}</th><td class="n">{{ c.size }}</td>
+      {% for stayed, of in c.kept %}{% if of %}{% set share = (100 * stayed / of)|round|int %}<td class="n h{{ (share // 20) if share < 100 else 5 }}">{{ share }}%{% if of < c.size %}<span class="unseen"> {{ t("kept.part", n=of) }}</span><sup aria-hidden="true">*</sup>{% endif %}</td>{% else %}<td class="n later" aria-label="{{ t('kept.later') }}">·</td>{% endif %}{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="hint">{{ t("kept.star") }}</p>
+  {% else %}<p>{{ t("kept.none") }}</p>{% endif %}
+</section>
+
+<div class="two">
+<section aria-labelledby="soon">
+  <h2 id="soon">{{ t("soon.title") }}</h2>
+  {% if leaving %}
+  <ul class="plain">
+    {% for p in leaving %}<li><a href="/people/{{ p.person_id }}">{{ p.name }}</a> <span>{{ ui.plan_name(p) }}</span> <span class="when">{{ moment(p.until) }}</span></li>{% endfor %}
+  </ul>
+  <p><a href="/people?show=ending">{{ t("soon.all") }}</a></p>
+  {% else %}<p>{{ t("soon.none") }}</p>{% endif %}
+</section>
+<section aria-labelledby="why">
+  <h2 id="why">{{ t("why.title") }}</h2>
+  {% if why %}
+  {% set top = why.values()|max %}
+  <dl class="bars">
+    {% for reason, count in why.items() %}<div><dt>{{ t("why." ~ reason) }}</dt><dd><svg width="100%" height="12" aria-hidden="true"><rect class="b-leaving" width="{{ '%.1f'|format(100 * count / top) }}%" height="12" rx="3"/></svg><b class="num">{{ count }}</b></dd></div>{% endfor %}
+  </dl>
+  {% else %}<p>{{ t("why.none") }}</p>{% endif %}
+</section>
+</div>
+{% endblock %}

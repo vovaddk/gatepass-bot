@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.plans") }}{% endblock %}
+{% block content %}
+<div class="head"><h1>{{ t("nav.plans") }}</h1>{% if owner %}<a class="button main" href="/plans/new">{{ t("plans.new") }}</a>{% endif %}</div>
+{% if rows %}
+<ul class="tickets">{% for p in rows %}<li{% if not p.active %} class="off"{% endif %}>
+  <div class="stub"><span class="num price">{{ number(p.stars) }}</span><span>{{ t("plans.stars") }}<br>{% if p.recurring %}{{ t("plans.monthly") }}{% elif p.days %}{{ t("plans.per_days", n=p.days) }}{% else %}{{ t("plans.once") }}{% endif %}</span></div>
+  <div class="body"><h2><a href="/plans/{{ p.id }}">{{ ui.plan_name(p) }}</a></h2><p>{{ p["about_" ~ lang] }}</p>
+    <p class="hint">{{ t("plans.opens", chats=p.chats|join(", ")) if p.chats else t("plans.no_chats") }}{% if p.trial_days %} · {{ t("plans.trial", n=p.trial_days) }}{% endif %} · {{ t("plans.grace", n=p.grace_days) }}</p>
+    <p>{{ t("plans.people", n=p.people) }} · {{ t("plans.earned", stars=p.stars_30) }}</p>{% if not p.active %}<p><span class="state s-ended">{{ t("plans.off") }}</span></p>{% endif %}</div>
+</li>{% endfor %}</ul>
+{% else %}<div class="empty"><p>{{ t("plans.none") }}</p></div>{% endif %}
+{% endblock %}

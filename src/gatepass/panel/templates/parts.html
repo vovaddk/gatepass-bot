@@ -1,0 +1,102 @@
+{% macro icon(name) %}
+<svg class="icon" viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+{%- if name == "menu" %}<path d="M3 6h14M3 10h14M3 14h14"/>
+{%- elif name == "check" %}<path d="m4 10.5 4 4 8-9"/>
+{%- elif name == "warn" %}<path d="M10 3 2.5 16.5h15L10 3ZM10 8.5v3.5M10 14.4v.1"/>
+{%- elif name == "stop" %}<path d="M7 2.5h6L17.5 7v6L13 17.5H7L2.5 13V7L7 2.5ZM7 10h6"/>
+{%- elif name == "search" %}<path d="m17 17-4-4M14.5 8.75a5.75 5.75 0 1 1-11.5 0 5.75 5.75 0 0 1 11.5 0Z"/>
+{%- elif name == "loop" %}<path d="M16 7.5A6.5 6.5 0 0 0 4.2 6.6M4 3v3.8h3.8M4 12.5a6.5 6.5 0 0 0 11.8.9M16 17v-3.8h-3.8"/>
+{%- endif %}</svg>
+{% endmacro %}
+
+{% macro look() %}
+<form class="look" method="post" action="/look">
+  <input type="hidden" name="back" value="{{ path }}">
+  <span class="switch" role="group" aria-label="{{ t('look.lang') }}">
+    {% for code, word in [("en", "EN"), ("uk", "УК")] %}<button name="lang" value="{{ code }}" lang="{{ code }}" aria-label="{{ word }}, {{ 'English' if code == 'en' else 'Українська' }}" aria-pressed="{{ 'true' if lang == code else 'false' }}">{{ word }}</button>{% endfor %}
+  </span>
+  <span class="switch" role="group" aria-label="{{ t('look.theme') }}">
+    {% for name in ["auto", "light", "dark"] %}<button name="theme" value="{{ name }}" aria-pressed="{{ 'true' if theme == name else 'false' }}">{{ t("look." ~ name) }}</button>{% endfor %}
+  </span>
+</form>
+{% endmacro %}
+
+{% macro sealed() %}<input type="hidden" name="csrf" value="{{ who.csrf }}"><input type="hidden" name="form_id" value="{{ new_id() }}">{% endmacro %}
+
+{% macro problem(name) %}{% if name in form.errors %}<span class="wrong" id="{{ name }}-wrong">{{ t("wrong." ~ form.errors[name]) }}</span>{% endif %}{% endmacro %}
+
+{% macro described(name, hint) %}{% if hint or name in form.errors %} aria-describedby="{% if hint %}{{ name }}-hint{% endif %}{% if name in form.errors %} {{ name }}-wrong{% endif %}"{% endif %}{% if name in form.errors %} aria-invalid="true"{% if name == form.errors|first %} autofocus{% endif %}{% endif %}{% endmacro %}
+
+{% macro field(name, label, type="text", hint=None, value=None, required=True, class="") %}
+<div class="field {{ class }}">
+  <label for="{{ name }}">{{ label }}</label>
+  <input id="{{ name }}" name="{{ name }}" type="{{ type }}"{% if type != "password" %} value="{{ form.raw(name) if value is none else value }}"{% endif %}{% if required %} required{% endif %}{{ described(name, hint) }}>
+  {{ problem(name) }}{% if hint %}<span class="hint" id="{{ name }}-hint">{{ hint }}</span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro plan_name(row) %}{{ row["name_" ~ lang] }}{% endmacro %}
+
+{% macro who_did(actor) %}
+{%- if actor in ["bot", "telegram", "console"] %}{{ t("actor." ~ actor) }}
+{%- elif actor.startswith("panel:") %}{{ actor[6:] }}
+{%- elif actor.startswith("tg:") %}{{ t("actor.tg", id=actor[3:]) }}
+{%- else %}{{ actor }}{% endif -%}
+{% endmacro %}
+
+{% macro band(b) %}
+<svg class="band" width="100%" height="22" aria-hidden="true">
+  <rect class="track" x="0" y="4" width="100%" height="14" rx="3"/>
+  {% for p in b.pieces %}<rect class="b-{{ p.kind }}" x="{{ p.x }}" y="4" width="{{ p.width }}" height="14" rx="2"/>{% endfor %}
+  {% for x in b.seams %}<line class="seam" x1="{{ x }}" x2="{{ x }}" y1="4" y2="18"/>{% endfor %}
+  <line class="today" x1="{{ b.today }}" x2="{{ b.today }}" y1="0" y2="22"/>
+</svg>
+{% endmacro %}
+
+{% macro state(p) %}
+<span class="state s-{{ p.state }}">
+{%- if p.state == "forever" %}{{ t("state.forever") }}
+{%- elif p.state == "ended" %}{{ t("state.ended", day=day(p.until)) if p.until else t("state.none") }}
+{%- elif p.state == "grace" %}{{ t("state.grace", day=day(p.leave_at)) }}
+{%- else %}{{ t("state." ~ p.state, day=day(p.until)) }}{% endif -%}
+</span>
+{% endmacro %}
+
+{% macro pages(page, more, query="") %}
+{% if page > 1 or more %}
+<nav class="pages" aria-label="{{ t('pages') }}">
+  {% if page > 1 %}<a class="button" href="?page={{ page - 1 }}{{ query }}" rel="prev">{{ t("pages.newer") }}</a>{% endif %}
+  <span>{{ t("pages.page", page=page) }}</span>
+  {% if more %}<a class="button" href="?page={{ page + 1 }}{{ query }}" rel="next">{{ t("pages.older") }}</a>{% endif %}
+</nav>
+{% endif %}
+{% endmacro %}
+
+{% macro journal_line(row, person=True) %}
+<li>
+  <span class="when">{{ moment(row.at) }}</span>
+  <span class="what"><b>{{ who_did(row.actor) }}</b>
+  {{ t("did." ~ row.action) if known("did." ~ row.action) else row.action }}
+  {%- if person and row.person_id %} · <a href="/people/{{ row.person_id }}">{{ row.name }}</a>{% endif %}
+  {%- if row.name_en %} · {{ plan_name(row) }}{% endif %}
+  {%- if row.title %} · {{ row.title }}{% endif %}
+  {%- set d = row.details %}
+  {%- if d.days is defined %} · {{ t("days", n=d.days) if d.days else t("length.forever") }}{% endif %}
+  {%- if d.stars is defined %} · {{ t("stars", n=d.stars) }}{% endif %}
+  {%- if d.people is defined %} · {{ t("people", n=d.people) }}{% endif %}
+  {%- if d.code is defined %} · {{ d.code }}{% endif %}
+  {%- if d.login is defined %} · {{ d.login }}{% endif %}
+  {%- if d.role is defined %} · {{ t("role." ~ d.role) }}{% endif %}
+  {%- if d.disabled is defined %} · {{ t("team.off") if d.disabled else t("team.on") }}{% endif %}
+  {%- if d.password is defined %} · {{ t("did.password") }}{% endif %}
+  {%- if d.version is defined %} · {{ t("terms.version", version=d.version) }}{% endif %}
+  {%- if d.kind is defined and known("matter." ~ d.kind) %} · {{ t("matter." ~ d.kind) }}{% endif %}
+  {%- if d.get("note") or d.get("reason") %}<q>{{ d.get("note") or d.get("reason") }}</q>{% endif %}
+  {%- if d.get("changes") %}<span class="changes">{% for name, pair in d.changes.items() %}{{ t("field." ~ name) if known("field." ~ name) else name }}: {% if pair is iterable and pair is not string %}{{ said(pair[0]) }} → {{ said(pair[1]) }}{% else %}{{ said(pair) }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</span>{% endif %}
+  </span>
+</li>
+{% endmacro %}
+
+{% macro said(value) %}
+{%- if value is none %}∞{% elif value is sameas true %}{{ t("yes") }}{% elif value is sameas false %}{{ t("no") }}{% elif value is string or value is number %}{{ value }}{% else %}{{ value|join(", ") or "–" }}{% endif -%}
+{% endmacro %}

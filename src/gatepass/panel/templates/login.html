@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}{{ t("login.title") }}{% endblock %}
+{% block content %}
+<div class="door">
+  <svg class="wrist" viewBox="0 0 320 64" aria-hidden="true"><path class="b-payment" d="M8 4h270l34 20v16l-34 20H8a6 6 0 0 1-6-6V10a6 6 0 0 1 6-6Z"/><circle class="hole" cx="24" cy="32" r="7"/><path class="cut" d="M96 4v56M188 4v56"/></svg>
+  <h1>{{ t("login.title") }}</h1>
+  <form method="post" action="/login" class="stack">
+    <div class="field"><label for="login">{{ t("login.login") }}</label>
+      <input id="login" name="login" autocomplete="username" autocapitalize="none" spellcheck="false" required value="{{ form.raw('login') }}"{{ ui.described("login", None) }}>{{ ui.problem("login") }}</div>
+    <div class="field"><label for="password">{{ t("login.password") }}</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required></div>
+    <button class="main">{{ t("login.enter") }}</button>
+  </form>
+  <p class="hint">{{ t("login.lost") }}</p>
+  {{ ui.look() }}
+</div>
+{% endblock %}

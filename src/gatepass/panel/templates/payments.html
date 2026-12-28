@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.payments") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.payments") }}</h1>
+{% if unmatched %}
+<section aria-labelledby="lost"><h2 id="lost">{{ t("lost.title") }}</h2><p class="measure">{{ t("lost.help") }}</p>
+  <ul class="matters">{% for m in unmatched %}<li>{{ ui.icon("warn") }}<div><p><b>{{ t("stars", n=m.details.stars) }}</b> · <a href="/people/{{ m.details.person_id }}">{{ m.name }}</a> <span class="when">{{ moment(m.created_at) }}</span></p><p class="code">{{ m.details.charge_id }}</p></div>
+    {% if owner %}<form method="post" action="/payments/unmatched/{{ m.id }}" class="row">{{ ui.sealed() }}<label class="unseen" for="plan-{{ m.id }}">{{ t("grant.plan") }}</label><select id="plan-{{ m.id }}" name="plan">{% for p in plans %}<option value="{{ p.id }}">{{ ui.plan_name(p) }}</option>{% endfor %}</select><button class="main">{{ t("lost.assign") }}</button></form>{% endif %}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+<p class="measure">{{ t("payments.about") }}</p>
+<nav class="tabs" aria-label="{{ t('payments.filter') }}">{% for k in [""] + kinds|list %}<a href="/payments{{ '?kind=' ~ k if k }}"{% if k == kind %} aria-current="true"{% endif %}>{{ t("entry." ~ k) if k else t("payments.all") }}</a>{% endfor %}</nav>
+{% if rows %}
+<div class="scroll" tabindex="0" role="group" aria-label="{{ t('nav.payments') }}"><table class="stacking">
+  <thead><tr><th scope="col">{{ t("payments.when") }}</th><th scope="col">{{ t("payments.what") }}</th><th scope="col">{{ t("held.person") }}</th><th scope="col">{{ t("grant.plan") }}</th><th scope="col" class="n">{{ t("payments.stars") }}</th><th scope="col">{{ t("payments.by") }}</th></tr></thead>
+  <tbody>{% for l in rows %}<tr><td>{{ moment(l.happened_at) }}</td><td><b>{{ t("entry." ~ l.kind) }}</b>{% if l.days %} · {{ t("days", n=l.days) }}{% elif l.forever %} · {{ t("length.forever") }}{% endif %}{% if l.note %}<br><span class="hint">{{ l.note }}</span>{% endif %}</td><td><a href="/people/{{ l.person_id }}">{{ l.name }}</a></td><td>{{ ui.plan_name(l) }}</td><td class="n">{{ number(l.stars) if l.stars else "–" }}</td><td>{{ ui.who_did(l.actor) }}{% if l.source == "star_book" %}<br><span class="hint">{{ t("entry.from_book") }}</span>{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>
+{{ ui.pages(page, more, "&kind=" ~ kind) }}
+{% else %}<div class="empty"><p>{{ t("payments.none") }}</p></div>{% endif %}
+{% endblock %}

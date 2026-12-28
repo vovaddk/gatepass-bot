@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ ui.plan_name(plan) if plan else t("plans.new") }}{% endblock %}
+{% block content %}
+<p class="up"><a href="/plans">{{ t("nav.plans") }}</a></p>
+<h1>{{ ui.plan_name(plan) if plan else t("plans.new") }}</h1>
+{% if plan and people %}<p class="measure">{{ t("plan.changes", n=people) }}</p>{% endif %}
+<form method="post" action="/plans/{{ plan.id if plan else 'new' }}" class="grid">{{ ui.sealed() }}
+<fieldset class="bare"{% if not owner %} disabled{% endif %}>
+  {{ ui.field("name_en", t("plan.name_en")) }}{{ ui.field("name_uk", t("plan.name_uk")) }}
+  {{ ui.field("about_en", t("plan.about_en")) }}{{ ui.field("about_uk", t("plan.about_uk")) }}
+  <div class="field"><label for="period">{{ t("plan.period") }}</label><select id="period" name="period">{% for p in periods %}<option value="{{ p }}"{% if form.raw("period") == p %} selected{% endif %}>{{ t("period." ~ p) }}</option>{% endfor %}</select>{{ ui.problem("period") }}</div>
+  {{ ui.field("days", t("plan.days"), hint=t("plan.days.hint"), required=False) }}
+  {{ ui.field("stars", t("plan.stars"), hint=t("plan.stars.hint")) }}
+  <div class="field"><label class="pick"><input type="checkbox" id="recurring" name="recurring"{% if form.flag("recurring") %} checked{% endif %}{{ ui.described("recurring", True) }}>{{ t("plan.recurring") }}</label>{{ ui.problem("recurring") }}<span class="hint" id="recurring-hint">{{ t("plan.recurring.hint") }}</span></div>
+  {{ ui.field("trial_days", t("plan.trial"), hint=t("plan.trial.hint")) }}
+  {{ ui.field("grace_days", t("plan.grace"), hint=t("plan.grace.hint")) }}
+  <fieldset class="field wide"{% if "chats" in form.errors %} aria-describedby="chats-wrong"{% endif %}><legend>{{ t("plan.chats") }}</legend>
+    {% for c in chats %}<label class="pick"><input type="checkbox" name="chats" value="{{ c.id }}"{% if c.id|string in form.values.get("chats", []) %} checked{% endif %}>{{ c.title }}</label>{% else %}<p>{{ t("plan.chats.none") }}</p>{% endfor %}{{ ui.problem("chats") }}</fieldset>
+  {{ ui.field("position", t("plan.position"), hint=t("plan.position.hint")) }}
+  <div class="field"><label class="pick"><input type="checkbox" name="active"{% if form.flag("active") %} checked{% endif %}>{{ t("plan.active") }}</label><span class="hint">{{ t("plan.active.hint") }}</span></div>
+  {% if owner %}<button class="main">{{ t("save") }}</button>{% endif %}
+</fieldset></form>
+{% endblock %}

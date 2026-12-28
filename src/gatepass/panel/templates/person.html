@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}{{ person.name }}{% endblock %}
+{% block content %}
+<p class="up"><a href="/people">{{ t("nav.people") }}</a></p>
+<h1>{{ person.name }}</h1>
+<p class="facts">{% if person.username %}<span>@{{ person.username }}</span>{% endif %}<span>{{ t("person.id") }} <span class="num">{{ person.id }}</span></span><span>{{ t("person.since", day=day(person.created_at)) }}</span><span>{{ t("person.speaks." ~ person.locale) }}</span>{% if person.terms_version %}<span>{{ t("person.terms", version=person.terms_version) }}</span>{% endif %}</p>
+{% if person.blocked_at %}<p class="notice bad">{{ ui.icon("warn") }}{{ t("person.blocked", day=day(person.blocked_at)) }}</p>{% endif %}
+
+<section aria-labelledby="passes">
+  <h2 id="passes">{{ t("person.passes") }}</h2>
+  {% if passes %}
+  <div class="ruler wide" aria-hidden="true"><span>{{ t("band.back") }}</span><span class="mid">{{ t("band.today") }}</span><span>{{ t("band.ahead") }}</span></div>
+  {% for one in passes %}
+  <div class="pass large">{{ ui.band(one.band) }}<span class="title">{{ ui.plan_name(one) }}</span>{{ ui.state(one) }}
+    {% if owner and one.state != "ended" %}
+    <details class="act"{% if failed == "revoke" and form.raw("plan") == one.plan_id|string %} open{% endif %}><summary>{{ t("revoke.open") }}</summary>
+      <form method="post" action="/people/{{ person.id }}/revoke" class="stack">{{ ui.sealed() }}<input type="hidden" name="plan" value="{{ one.plan_id }}">
+        <p>{{ t("revoke.help") }}</p>
+        <div class="field"><label for="revoke-{{ one.plan_id }}">{{ t("note") }}</label><input id="revoke-{{ one.plan_id }}" name="note" required minlength="3" maxlength="300"{% if failed == "revoke" and form.raw("plan") == one.plan_id|string %}{{ ui.described("note", None) }}{% endif %}>{% if failed == "revoke" and form.raw("plan") == one.plan_id|string %}{{ ui.problem("note") }}{% endif %}</div>
+        <button class="danger">{{ t("revoke.do") }}</button></form>
+    </details>
+    {% endif %}
+  </div>
+  {% endfor %}
+  {% else %}<p>{{ t("people.never") }}</p>{% endif %}
+</section>
+
+{% if plans %}
+<section aria-labelledby="grant">
+  <h2 id="grant">{{ t("grant.title") }}</h2>
+  <form method="post" action="/people/{{ person.id }}/grant" class="grid">{{ ui.sealed() }}
+    <div class="field"><label for="plan">{{ t("grant.plan") }}</label><select id="plan" name="plan">{% for p in plans %}<option value="{{ p.id }}"{% if failed == "grant" and form.raw("plan") == p.id|string %} selected{% endif %}>{{ ui.plan_name(p) }}</option>{% endfor %}</select></div>
+    <fieldset class="field"><legend>{{ t("grant.length") }}</legend><div class="row">
+      <label class="pick"><input type="radio" name="length" value="days"{% if form.raw("length") != "forever" %} checked{% endif %}>{{ t("grant.for") }}</label>
+      <input class="short" name="days" inputmode="numeric" value="{{ form.raw('days') or 30 }}" aria-label="{{ t('grant.days') }}"{% if failed == "grant" %}{{ ui.described("days", None) }}{% endif %}> {{ t("grant.unit") }}
+      <label class="pick"><input type="radio" name="length" value="forever"{% if form.raw("length") == "forever" %} checked{% endif %}>{{ t("length.forever") }}</label></div>{% if failed == "grant" %}{{ ui.problem("days") }}{% endif %}</fieldset>
+    <div class="field wide"><label for="note">{{ t("note") }}</label><input id="note" name="note" required minlength="3" maxlength="300" value="{{ form.raw('note') if failed == 'grant' else '' }}"{% if failed == "grant" %}{{ ui.described("note", True) }}{% else %} aria-describedby="note-hint"{% endif %}>{% if failed == "grant" %}{{ ui.problem("note") }}{% endif %}<span class="hint" id="note-hint">{{ t("note.hint") }}</span></div>
+    <button class="main">{{ t("grant.do") }}</button>
+  </form>
+</section>
+{% endif %}
+
+<section aria-labelledby="places">
+  <h2 id="places">{{ t("person.places") }}</h2>
+  {% if places %}
+  <ul class="rows">
+    {% for m in places %}<li>
+      <div><b>{{ m.title }}</b> <span class="hint">{{ t("kind." ~ m.kind) }}</span><br>{% if m.chat_state == "unlinked" %}{{ t("place.unlinked") }}{% else %}{{ t("presence." ~ m.presence) }}{% if m.presence == "in" %}. {{ t("place.managed" if m.managed else "place.by_hand") }}{% endif %}{% endif %}</div>
+      {% if owner and m.presence == "in" and m.chat_state == "linked" %}<form method="post" action="/people/{{ person.id }}/chats/{{ m.chat_id }}">{{ ui.sealed() }}<button name="managed" value="{{ 'no' if m.managed else 'yes' }}">{{ t("place.keep" if m.managed else "place.hand_over") }}</button></form>{% endif %}
+    </li>{% endfor %}
+  </ul>
+  {% else %}<p>{{ t("person.nowhere") }}</p>{% endif %}
+</section>
+
+<section aria-labelledby="book">
+  <h2 id="book">{{ t("person.book") }}</h2>
+  {% if ledger %}
+  <ul class="rows">
+    {% for l in ledger %}<li>
+      <div class="entry k-{{ l.kind }}"><b>{{ t("entry." ~ l.kind) }}</b>{% if l.stars %} {{ t("stars", n=l.stars) }}{% endif %} · {{ ui.plan_name(l) }}{% if l.days %} · {{ t("days", n=l.days) }}{% elif l.forever %} · {{ t("length.forever") }}{% endif %}
+        <br><span class="hint">{{ moment(l.happened_at) }} · {{ ui.who_did(l.actor) }}{% if l.source == "star_book" %} · {{ t("entry.from_book") }}{% endif %}{% if l.note %} · {{ l.note }}{% endif %}</span></div>
+      {% if l.kind == "payment" %}
+        {% if l.returned %}<span class="state s-ended">{{ t("refund.done") }}</span>
+        {% elif l.refund == "asked" %}<span class="state s-grace">{{ t("refund.asked") }}</span>
+        {% elif owner %}
+        <details class="act"{% if failed == "refund" and form.raw("charge") == l.charge_id %} open{% endif %}><summary>{{ t("refund.again" if l.refund == "failed" else "refund.open") }}</summary>
+          <form method="post" action="/people/{{ person.id }}/refund" class="stack">{{ ui.sealed() }}<input type="hidden" name="charge" value="{{ l.charge_id }}">
+            <p>{{ t("refund.help", stars=l.stars) }}</p>
+            <div class="field"><label for="refund-{{ l.id }}">{{ t("note") }}</label><input id="refund-{{ l.id }}" name="note" required minlength="3" maxlength="300"{% if failed == "refund" and form.raw("charge") == l.charge_id %}{{ ui.described("note", None) }}{% endif %}>{% if failed == "refund" and form.raw("charge") == l.charge_id %}{{ ui.problem("note") }}{% endif %}</div>
+            <button class="danger">{{ t("refund.do", stars=l.stars) }}</button></form>
+        </details>
+        {% endif %}
+      {% endif %}
+    </li>{% endfor %}
+  </ul>
+  {% else %}<p>{{ t("person.no_entries") }}</p>{% endif %}
+</section>
+
+{% if history %}
+<section aria-labelledby="history"><h2 id="history">{{ t("person.history") }}</h2><ul class="log">{% for row in history %}{{ ui.journal_line(row, person=False) }}{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

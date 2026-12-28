@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.removals") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.removals") }}</h1>
+<p class="measure">{{ t("removals.about") }}</p>
+{% for batch, held in groups %}
+<section class="stopped" aria-labelledby="batch-{{ batch.id }}">
+  <h2 id="batch-{{ batch.id }}">{{ ui.icon("stop") }}{{ t("held.title", n=held|length, chat=batch.title) }}</h2>
+  <p class="measure">{% if batch.reason == "relinked" %}{{ t("held.help.relinked") }}{% else %}{{ t("held.help", limit=batch.removal_limit) }}{% endif %}</p>
+  <div class="scroll tall" tabindex="0" role="group" aria-labelledby="batch-{{ batch.id }}"><table>
+    <thead><tr><th scope="col">{{ t("held.person") }}</th><th scope="col">{{ t("held.ended") }}</th><th scope="col">{{ t("held.why") }}</th></tr></thead>
+    <tbody>{% for r in held %}<tr><th scope="row"><a href="/people/{{ r.person_id }}">{{ r.name }}</a></th><td>{{ day(r.ended) if r.ended else "–" }}</td><td>{{ t("reason." ~ r.reason|replace(" ", "_")) if known("reason." ~ r.reason|replace(" ", "_")) else r.reason }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% if owner and held %}
+  <form method="post" action="/removals/{{ batch.id }}" class="row">{{ ui.sealed() }}<input type="hidden" name="seen_up_to" value="{{ held[-1].id }}">
+    <button name="answer" value="keep" class="main">{{ t("held.keep") }}</button>
+    <button name="answer" value="remove" class="danger">{{ t("held.remove", n=held|length) }}</button></form>
+  {% elif not owner %}<p class="hint">{{ t("only_owner") }}</p>{% endif %}
+</section>
+{% else %}
+<p class="notice">{{ ui.icon("check") }}{{ t("held.none") }}</p>
+{% endfor %}
+<section aria-labelledby="past">
+  <h2 id="past">{{ t("past.title") }}</h2>
+  {% if past %}
+  <ul class="rows">{% for r in past %}<li><div><a href="/people/{{ r.person_id }}">{{ r.name }}</a> · {{ r.title }}<br><span class="hint">{{ moment(r.closed_at or r.created_at) }} · {{ t("reason." ~ r.reason|replace(" ", "_")) if known("reason." ~ r.reason|replace(" ", "_")) else r.reason }}</span></div><span class="state s-{{ r.state }}">{{ t("removal." ~ r.state) }}</span></li>{% endfor %}</ul>
+  {{ ui.pages(page, more) }}
+  {% else %}<p>{{ t("past.none") }}</p>{% endif %}
+</section>
+{% endblock %}

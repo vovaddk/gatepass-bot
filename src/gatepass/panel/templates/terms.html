@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.terms") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.terms") }}</h1>
+<p class="measure">{{ t("terms.about") }}</p>
+{% if owner %}<form method="post" action="/terms" class="stack">{{ ui.sealed() }}
+  <div class="two">{% for name in ["body_en", "body_uk"] %}<div class="field"><label for="{{ name }}">{{ t("terms." ~ name) }}</label><textarea id="{{ name }}" name="{{ name }}" rows="12" maxlength="3500" required{{ ui.described(name, None) }}>{{ form.raw(name) }}</textarea>{{ ui.problem(name) }}</div>{% endfor %}</div>
+  <button class="main">{{ t("terms.publish") }}</button></form>{% endif %}
+{% if rows %}<section aria-labelledby="versions"><h2 id="versions">{{ t("terms.versions") }}</h2>{% for v in rows %}<details><summary>{{ t("terms.version", version=v.version) }} · {{ day(v.created_at) }} · {{ t("terms.agreed", n=v.agreed) }}</summary><blockquote>{{ v["body_" ~ lang] }}</blockquote></details>{% endfor %}</section>{% endif %}
+{% endblock %}

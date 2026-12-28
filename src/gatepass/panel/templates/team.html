@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.team") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.team") }}</h1>
+<p class="measure">{{ t("team.about") }}</p>
+<ul class="rows">
+  {% for a in accounts %}<li><div><b>{{ a.login }}</b>{% if a.id == who.id %} <span class="hint">{{ t("team.you") }}</span>{% endif %}<br><span class="hint">{{ t("role." ~ a.role) }}{% if a.disabled_at %} · {{ t("team.off") }}{% endif %}</span></div>
+    {% if owner %}<form method="post" action="/team/{{ a.id }}" class="row">{{ ui.sealed() }}
+      {% if a.disabled_at %}<button name="change" value="enable">{{ t("team.enable") }}</button>{% else %}
+      {% if a.role == "manager" %}<button name="change" value="owner">{{ t("team.make_owner") }}</button>{% else %}<button name="change" value="manager">{{ t("team.make_manager") }}</button>{% endif %}
+      <button name="change" value="disable" class="danger">{{ t("team.disable") }}</button>{% endif %}</form>{% endif %}</li>{% endfor %}
+</ul>
+<div class="two">
+{% if owner %}
+<section aria-labelledby="add"><h2 id="add">{{ t("team.add") }}</h2>
+  <form method="post" action="/team" class="stack">{{ ui.sealed() }}
+    <div class="field"><label for="login">{{ t("login.login") }}</label><input id="login" name="login" required autocomplete="off" autocapitalize="none" spellcheck="false" value="{{ form.raw('login') }}"{{ ui.described("login", True) }}>{{ ui.problem("login") }}<span class="hint" id="login-hint">{{ t("team.login_hint") }}</span></div>
+    <div class="field"><label for="role">{{ t("team.role") }}</label><select id="role" name="role"><option value="manager">{{ t("role.manager") }}</option><option value="owner"{% if form.raw("role") == "owner" %} selected{% endif %}>{{ t("role.owner") }}</option></select></div>
+    <div class="field"><label for="password">{{ t("login.password") }}</label><input id="password" name="password" type="password" autocomplete="new-password" required minlength="{{ shortest }}"{% if "login" in form.values %}{{ ui.described("password", True) }}{% else %} aria-describedby="password-hint"{% endif %}>{% if "login" in form.values %}{{ ui.problem("password") }}{% endif %}<span class="hint" id="password-hint">{{ t("team.password_hint", n=shortest) }}</span></div>
+    <button class="main">{{ t("team.create") }}</button></form></section>
+{% endif %}
+<section aria-labelledby="own"><h2 id="own">{{ t("team.own") }}</h2>
+  <form method="post" action="/password" class="stack">{{ ui.sealed() }}
+    <input class="unseen" type="text" name="username" autocomplete="username" value="{{ who.login }}" tabindex="-1" aria-hidden="true" readonly>
+    <div class="field"><label for="old">{{ t("team.old") }}</label><input id="old" name="password" type="password" autocomplete="current-password" required{% if "password" in form.errors and "login" not in form.values %} aria-invalid="true" aria-describedby="password-wrong" autofocus{% endif %}>{% if "login" not in form.values %}{{ ui.problem("password") }}{% endif %}</div>
+    <div class="field"><label for="new_password">{{ t("team.new") }}</label><input id="new_password" name="new_password" type="password" autocomplete="new-password" required minlength="{{ shortest }}"{{ ui.described("new_password", True) }}>{{ ui.problem("new_password") }}<span class="hint" id="new_password-hint">{{ t("team.password_hint", n=shortest) }}</span></div>
+    <button>{{ t("team.change") }}</button><p class="hint">{{ t("team.everywhere") }}</p></form></section>
+</div>
+{% endblock %}

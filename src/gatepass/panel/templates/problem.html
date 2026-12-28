@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}{{ t("problem." ~ problem) }}{% endblock %}
+{% block content %}
+<div class="empty"><h1>{{ t("problem." ~ problem) }}</h1><p>{{ t("problem." ~ problem ~ ".help") }}</p><a class="button" href="/">{{ t("nav.overview") }}</a></div>
+{% endblock %}

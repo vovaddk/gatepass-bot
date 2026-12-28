@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.codes") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.codes") }}</h1>
+{% if rows %}<ul class="rows">{% for c in rows %}<li><div><b class="code">{{ c.code }}</b> {{ t("code.percent", amount=c.amount) if c.effect == "percent" else t("code.days", n=c.amount) }}<br><span class="hint">{{ ui.plan_name(c) if c.plan_id else t("code.any") }} · {{ t("code.used_of", used=c.used, max=c.max_uses) if c.max_uses else t("code.used", n=c.used) }}{% if c.valid_until %} · {{ t("code.until", day=moment(c.valid_until)) }}{% endif %}</span></div>
+  <div class="row"><span class="state s-{{ 'until' if c.works else 'ended' }}">{{ t("code.works" if c.works else "code.closed") }}</span>{% if owner %}<form method="post" action="/codes/{{ c.id }}">{{ ui.sealed() }}<button name="active" value="{{ 'no' if c.active else 'yes' }}">{{ t("code.stop" if c.active else "code.start") }}</button></form>{% endif %}</div></li>{% endfor %}</ul>
+{% else %}<div class="empty"><p>{{ t("code.none") }}</p></div>{% endif %}
+{% if owner %}<section aria-labelledby="new"><h2 id="new">{{ t("code.new") }}</h2><form method="post" action="/codes" class="grid">{{ ui.sealed() }}
+  {{ ui.field("code", t("code.code"), hint=t("code.code.hint")) }}
+  <div class="field"><label for="plan">{{ t("grant.plan") }}</label><select id="plan" name="plan"{{ ui.described("plan", None) }}><option value="">{{ t("code.any") }}</option>{% for p in plans %}<option value="{{ p.id }}"{% if form.raw("plan") == p.id|string %} selected{% endif %}>{{ ui.plan_name(p) }}</option>{% endfor %}</select>{{ ui.problem("plan") }}</div>
+  <div class="field"><label for="effect">{{ t("code.effect") }}</label><select id="effect" name="effect"><option value="percent">{{ t("code.effect.percent") }}</option><option value="days"{% if form.raw("effect") == "days" %} selected{% endif %}>{{ t("code.effect.days") }}</option></select></div>
+  {{ ui.field("amount", t("code.amount")) }}
+  {{ ui.field("max_uses", t("code.max_uses"), hint=t("code.max_uses.hint"), required=False) }}
+  {{ ui.field("valid_until", t("code.valid_until"), type="date", required=False) }}
+  <button class="main">{{ t("code.create") }}</button></form><p class="hint measure">{{ t("code.note") }}</p></section>{% endif %}
+{% endblock %}

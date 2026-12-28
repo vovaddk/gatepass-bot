@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.support") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.support") }}</h1>
+<p class="measure">{{ t("support.about") }}</p>
+{% for q in open_questions %}
+<section class="question" aria-labelledby="q-{{ q.id }}">
+  <h2 id="q-{{ q.id }}"><a href="/people/{{ q.person_id }}">{{ q.name }}</a> <span class="when">{{ moment(q.created_at) }}</span></h2>
+  <blockquote>{{ q.body }}</blockquote>
+  {% if q.blocked_at %}<p class="hint">{{ t("support.blocked") }}</p>{% endif %}
+  <form method="post" action="/support/{{ q.id }}" class="stack">{{ ui.sealed() }}
+    <div class="field"><label for="answer-{{ q.id }}">{{ t("support.answer") }}</label><textarea id="answer-{{ q.id }}" name="answer" rows="4" maxlength="2000" required{% if failed == q.id %}{{ ui.described("answer", None) }}{% endif %}>{{ form.raw("answer") if failed == q.id else "" }}</textarea>{% if failed == q.id %}{{ ui.problem("answer") }}{% endif %}</div>
+    <button class="main">{{ t("support.send") }}</button></form>
+</section>
+{% else %}<p class="notice">{{ ui.icon("check") }}{{ t("support.none") }}</p>{% endfor %}
+{% if answered %}
+<section aria-labelledby="answered"><h2 id="answered">{{ t("support.answered") }}</h2>
+  <ul class="rows">{% for q in answered %}<li><div><a href="/people/{{ q.person_id }}">{{ q.name }}</a> <span class="when">{{ moment(q.answered_at) }}</span><blockquote>{{ q.body }}</blockquote><p><b>{{ ui.who_did(q.answered_by) }}:</b> {{ q.answer }}</p></div></li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

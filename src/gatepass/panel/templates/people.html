@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.people") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.people") }}</h1>
+<form class="filters" method="get" action="/people" role="search">
+  <div class="field"><label for="q">{{ t("people.search") }}</label><input id="q" name="q" type="search" value="{{ q }}" autocomplete="off"></div>
+  <div class="field"><label for="show">{{ t("people.show") }}</label><select id="show" name="show">{% for s in shows %}<option value="{{ s }}"{% if s == show %} selected{% endif %}>{{ t("show." ~ s) }}</option>{% endfor %}</select></div>
+  <button>{{ ui.icon("search") }}{{ t("people.find") }}</button>
+</form>
+{% if rows %}
+<div class="ruler" aria-hidden="true"><span>{{ t("band.back") }}</span><span class="mid">{{ t("band.today") }}</span><span>{{ t("band.ahead") }}</span></div>
+<ul class="people">
+  {% for p in rows %}
+  <li>
+    <div class="name"><a href="/people/{{ p.id }}">{{ p.name }}</a>{% if p.username %}<span class="hint">@{{ p.username }}</span>{% endif %}</div>
+    <div class="passes">
+      {% for one in passes.get(p.id, []) %}
+      <div class="pass">{{ ui.band(one.band) }}<span class="title">{{ ui.plan_name(one) }}</span>{{ ui.state(one) }}</div>
+      {% else %}<p class="hint">{{ t("people.never") }}</p>{% endfor %}
+    </div>
+  </li>
+  {% endfor %}
+</ul>
+<ul class="legend">{% for kind in ["payment", "trial", "grant", "grace"] %}<li><svg width="14" height="14" aria-hidden="true"><rect class="b-{{ kind }}" width="14" height="14" rx="3"/></svg>{{ t("basis." ~ kind) }}</li>{% endfor %}</ul>
+{{ ui.pages(page, more, "&show=" ~ show ~ "&q=" ~ q|urlencode) }}
+{% else %}
+<div class="empty"><p>{{ t("people.none") if q or show != "all" else t("people.empty") }}</p></div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,69 @@
+[project]
+name = "gatepass-bot"
+version = "0.1.0"
+description = "Telegram bot that sells access to private channels and groups and keeps the member list honest"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dependencies = [
+    "aiogram>=3.34,<4",
+    "aiohttp>=3.14,<4",
+    "argon2-cffi>=25.1",
+    "asyncpg>=0.32,<0.33",
+    "fastapi>=0.169,<1",
+    "jinja2>=3.1.6",
+    "pydantic>=2.14,<3",
+    "pydantic-settings>=2.16,<3",
+    "tzdata>=2026.1",
+    "uvicorn>=0.58,<1",
+]
+
+[project.scripts]
+gatepass = "gatepass.cli:main"
+
+[dependency-groups]
+dev = [
+    "asyncpg-stubs>=0.31",
+    "axe-playwright-python>=0.1.10",
+    "httpx>=0.29",
+    "hypothesis>=6.179",
+    "mypy>=2.5",
+    "playwright==1.65.2",
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gatepass"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers --strict-config"
+xfail_strict = true
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "A", "C4", "SIM", "RET", "PTH", "ASYNC", "S", "DTZ", "PL", "RUF", "T20", "PT", "N"]
+ignore = ["PLR0913", "PLR2004", "PLR0911", "PLR0912", "PLR0915", "PLR0917", "S311", "RUF001", "RUF002", "RUF003", "PLC0415", "B008"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S105", "S106", "S108", "S608", "ASYNC110", "PLR0917"]
+"src/gatepass/cli.py" = ["T20"]
+
+[tool.mypy]
+strict = true
+packages = ["gatepass"]
+mypy_path = "src"
+plugins = ["pydantic.mypy"]
+warn_unreachable = true

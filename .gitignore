@@ -1,0 +1,9 @@
+/.venv/
+/.env
+/.impeccable/
+/dist/
+__pycache__/
+.hypothesis/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/

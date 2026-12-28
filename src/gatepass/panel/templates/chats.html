@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.chats") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.chats") }}</h1>
+<p class="measure">{{ t("chats.about") }}</p>
+<p class="hint">{{ t("chats.book", moment=moment(book)) if book else t("chats.book.never") }}</p>
+{% for c in rows %}
+<section class="chat{% if c.state == 'unlinked' %} off{% endif %}" aria-labelledby="chat-{{ c.id }}">
+  <h2 id="chat-{{ c.id }}">{{ c.title }} <span class="hint">{{ t("kind." ~ c.kind) }}</span></h2>
+  {% if c.state == "unlinked" %}<p>{{ t("chats.unlinked", day=day(c.unlinked_at)) }}</p>
+  {% else %}
+  {% if not (c.can_invite and c.can_restrict) %}<p class="notice bad">{{ ui.icon("warn") }}{{ t("chats.rights") }}</p>{% endif %}
+  <p>{{ t("chats.plans") }}: {% for id in c.plan_ids or [] %}<a href="/plans/{{ id }}">{{ ui.plan_name(plans[id]) }}</a>{% if not loop.last %}, {% endif %}{% else %}{{ t("chats.no_plans") }}{% endfor %}</p>
+  {% if c.finished_at %}
+  <h3>{{ t("check.title") }}</h3>
+  <dl class="check">
+    <div><dt>{{ t("check.headcount") }}</dt><dd>{{ number(c.headcount) }}</dd></div>
+    <div><dt>{{ t("check.entitled_in") }}</dt><dd>{{ number(c.entitled_in) }}</dd></div>
+    <div><dt>{{ t("check.lapsed_in") }}</dt><dd>{{ number(c.lapsed_in) }}</dd></div>
+    <div><dt>{{ t("check.entitled_out") }}</dt><dd>{{ number(c.entitled_out) }}</dd></div>
+    <div><dt>{{ t("check.admins") }}</dt><dd>{{ number(c.admins) }}</dd></div>
+    <div class="unnamed"><dt>{{ t("check.unnamed") }}</dt><dd>{{ number(c.unnamed) }}</dd></div>
+  </dl>
+  <p class="hint measure">{{ t("check.limits") }} {{ t("check.when", moment=moment(c.finished_at)) }}</p>
+  {% endif %}
+  <div class="row spread">
+    {% if c.checking_since %}<p>{{ ui.icon("loop") }}{{ t("check.running", moment=moment(c.checking_since)) }}</p>
+    {% else %}<form method="post" action="/chats/{{ c.id }}/check">{{ ui.sealed() }}<button>{{ ui.icon("loop") }}{{ t("check.start") }}</button></form>{% endif %}
+    {% if owner %}
+    <form method="post" action="/chats/{{ c.id }}/limit" class="row">{{ ui.sealed() }}<label for="limit-{{ c.id }}">{{ t("chats.limit") }}</label><input class="short" id="limit-{{ c.id }}" name="limit" inputmode="numeric" value="{{ form.raw('limit') if failed == c.id else c.removal_limit }}"{% if failed == c.id %} aria-invalid="true" aria-describedby="limit-wrong" autofocus{% endif %}><button>{{ t("save") }}</button>{% if failed == c.id %}{{ ui.problem("limit") }}{% endif %}</form>
+    <details class="act"><summary>{{ t("unlink.open") }}</summary><form method="post" action="/chats/{{ c.id }}/unlink" class="stack">{{ ui.sealed() }}<p>{{ t("unlink.help") }}</p><button class="danger">{{ t("unlink.do") }}</button></form></details>{% endif %}
+  </div>
+  <p class="hint">{{ t("chats.removed_today", n=c.removed_today) }}</p>
+  {% endif %}
+</section>
+{% else %}<div class="empty"><p>{{ t("chats.none") }}</p></div>{% endfor %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ t("nav.journal") }}{% endblock %}
+{% block content %}
+<h1>{{ t("nav.journal") }}</h1>
+<p class="measure">{{ t("journal.about") }}</p>
+<nav class="tabs" aria-label="{{ t('journal.filter') }}">{% for k in ["", "people", "bot"] %}<a href="/journal{{ '?by=' ~ k if k }}"{% if k == by %} aria-current="true"{% endif %}>{{ t("journal.by_" ~ (k or "all")) }}</a>{% endfor %}</nav>
+{% if rows %}<ul class="log">{% for row in rows %}{{ ui.journal_line(row) }}{% endfor %}</ul>{{ ui.pages(page, more, "&by=" ~ by) }}
+{% else %}<div class="empty"><p>{{ t("journal.none") }}</p></div>{% endif %}
+{% endblock %}
