@@ -480,6 +480,43 @@ async def test_the_book_of_stars_was_read_before_the_news(world: World, refunded
     assert await world.value("select count(*) from ledger where kind = 'payment'") == 2
 
 
+async def test_a_renewal_beside_a_second_subscription(world: World) -> None:
+    """Nobody can tell which is which, so the bot asks instead of stopping the wrong one."""
+    plan = await world.plan(await world.link(), recurring=True)
+    ann = world.telegram.person(1, "Ann")
+    first = await world.member(ann, plan)
+    link = world.telegram.last_invoice(ann)
+    await world.later(days=29, hours=12)
+    again = world.telegram.check_out(ann, link)
+    await world.quiet()
+    second = world.telegram.charge(again, tell=False)
+    await world.later(hours=12)
+    world.telegram.renew(first)
+    await world.quiet()
+    assert await world.value("select count(*) from ledger where kind = 'payment'") == 3
+    subscriptions = world.telegram.subscriptions
+    assert not subscriptions[first]["stopped_by_bot"]
+    assert not subscriptions[second]["stopped_by_bot"]
+    assert await world.value("select first_charge_id from subscriptions") == first
+    assert await world.attention() == ["two_subscriptions"]
+
+
+async def test_a_stop_that_failed_is_tried_again(world: World) -> None:
+    plan = await world.plan(await world.link(), recurring=True)
+    ann = world.telegram.person(1, "Ann")
+    phone = await world.check_out(ann, plan)
+    laptop = world.telegram.check_out(ann, phone.invoice)
+    await world.quiet()
+    first = world.telegram.charge(phone)
+    world.telegram.charge(laptop)
+    world.telegram.fail("editUserStarSubscription", "broken", times=100)
+    await world.read()
+    await until_failed(world, "stop_subscription")
+    assert not world.telegram.subscriptions[first]["stopped_by_bot"]
+    await world.later(minutes=31)  # the book of stars shows both payments once more
+    assert world.telegram.subscriptions[first]["stopped_by_bot"]
+
+
 async def ask_back(world: World, person: int, charge: str) -> None:
     async with world.pool.acquire() as conn, conn.transaction():
         await lock_person(conn, person)

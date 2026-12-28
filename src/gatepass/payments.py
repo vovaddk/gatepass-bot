@@ -60,12 +60,10 @@ async def record_payment(
         paid_until=payment.paid_until, happened_at=payment.happened_at,
         source=payment.source, actor="telegram",
     )  # fmt: skip
-    if order["recurring"] and (
-        payment.starts_subscription or await _close_to_another(conn, order_id, payment)
-    ):
+    if order["recurring"]:
         # Also for a payment that is already in the ledger: the book of stars does not say that
         # a subscription began, and it may have been read before this news came.
-        await _keep_newest_subscription(conn, now, order, payment.charge_id, known=entry_id is None)
+        await _notice_second_subscription(conn, now, order, payment, known=entry_id is None)
     if entry_id is None:
         return False
 
@@ -102,16 +100,34 @@ async def record_payment(
     return True
 
 
-async def _close_to_another(conn: Conn, order_id: UUID | None, payment: Payment) -> bool:
-    """Two payments of one order within a day are two subscriptions: a renewal takes a month."""
-    return bool(
-        await conn.fetchval(
-            "select true from ledger where order_id = $1 and kind = 'payment' and charge_id <> $2"
-            " and happened_at between $3 and $4 limit 1",
-            order_id, payment.charge_id,
-            payment.happened_at - timedelta(days=1), payment.happened_at + timedelta(days=1),
-        )
+async def _notice_second_subscription(
+    conn: Conn, now: datetime, order: Row, payment: Payment, *, known: bool
+) -> None:
+    """One link can be paid twice, and the book of stars does not say which payment is a start.
+
+    Two payments within a day are two subscriptions, because a renewal takes a month. When they
+    are the first two, both are starts. Later one of them may be a renewal: then ask a human,
+    because a wrong guess would stop the wrong subscription.
+    """
+    if payment.starts_subscription:
+        await _keep_newest_subscription(conn, now, order, payment.charge_id, known=known)
+        return
+    others = await conn.fetchrow(
+        "select coalesce(bool_or(happened_at >= $3), false) as near,"
+        " coalesce(bool_or(happened_at < $3), false) as earlier from ledger"
+        " where order_id = $1 and kind = 'payment' and charge_id <> $2 and happened_at <= $4",
+        order["id"], payment.charge_id,
+        payment.happened_at - timedelta(days=1), payment.happened_at + timedelta(days=1),
     )  # fmt: skip
+    if others is None or not others["near"]:
+        return
+    if not others["earlier"]:
+        await _keep_newest_subscription(conn, now, order, payment.charge_id, known=known)
+    elif not known:
+        await raise_attention(
+            conn, now, f"two:{order['id']}", "two_subscriptions",
+            person_id=order["person_id"], charge_id=payment.charge_id,
+        )  # fmt: skip
 
 
 async def _keep_newest_subscription(
@@ -139,10 +155,18 @@ async def _keep_newest_subscription(
 
 
 async def _stop(conn: Conn, now: datetime, person_id: int, first_charge_id: str) -> None:
-    await enqueue(
+    key = f"stop:{first_charge_id}"
+    added = await enqueue(
         conn, now, "stop_subscription", lane=f"person:{person_id}", person_id=person_id,
-        key=f"stop:{first_charge_id}", data={"charge_id": first_charge_id},
+        key=key, data={"charge_id": first_charge_id},
     )  # fmt: skip
+    if added is None:
+        # Once is enough, but only if it worked.
+        await conn.execute(
+            "update outbox set state = 'waiting', attempts = 0, run_at = $2, error = null,"
+            " closed_at = null where dedupe_key = $1 and state in ('failed', 'dropped')",
+            key, now,
+        )  # fmt: skip
 
 
 async def _thank(

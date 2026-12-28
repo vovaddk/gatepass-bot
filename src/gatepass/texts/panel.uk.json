@@ -60,6 +60,7 @@
   "matter.unmatched_payment": "Оплата без замовлення", "matter.unmatched_payment.help": "Гроші записано, але бот не знає, за який це план.",
   "matter.unmatched_refund": "Повернення за невідому оплату", "matter.unmatched_refund.help": "Telegram повернув {stars_text} за оплату, якої немає в книзі.",
   "matter.amount_differs": "Сума не збігається", "matter.amount_differs.help": "Сплачено зірок: {paid}. Замовлення було на {expected}. Доступ надано.",
+  "matter.two_subscriptions": "Можливо, дві підписки одразу", "matter.two_subscriptions.help": "Поки бот був вимкнений, один рахунок оплатили двічі за добу. Попросіть людину переглянути свої підписки в Telegram і скасувати зайву.",
   "matter.banned_but_paid": "Є оплата, але людину заблоковано", "matter.banned_but_paid.help": "Адміністратор заблокував цю людину в чаті. Бот не знімає блокувань: розблокуйте її в Telegram або поверніть гроші.",
   "matter.chat_rights": "Боту бракує прав", "matter.chat_rights.help": "Він має бути адміністратором, який може запрошувати й блокувати. До того він нічого не робить у цьому чаті.",
   "matter.job_failed": "Telegram відхилив запит", "matter.job_failed.help": "Бот намагався й відступив. Причина від Telegram нижче.",

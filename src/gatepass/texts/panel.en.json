@@ -60,6 +60,7 @@
   "matter.unmatched_payment": "A payment without an order", "matter.unmatched_payment.help": "The money is recorded, but the bot does not know which plan it was for.",
   "matter.unmatched_refund": "A refund for an unknown payment", "matter.unmatched_refund.help": "Telegram has returned {stars_text} for a payment that is not in the book.",
   "matter.amount_differs": "The amount does not match", "matter.amount_differs.help": "Paid: {paid} Stars. The order was for {expected}. Access was given.",
+  "matter.two_subscriptions": "Perhaps two subscriptions at once", "matter.two_subscriptions.help": "One invoice was paid twice within a day while the bot was off. Ask the person to look at their subscriptions in Telegram and cancel the extra one.",
   "matter.banned_but_paid": "Paid, but banned", "matter.banned_but_paid.help": "An administrator has banned this person in the chat. The bot does not lift bans: unban them in Telegram or return the money.",
   "matter.chat_rights": "The bot lacks rights", "matter.chat_rights.help": "It needs to be an administrator who may invite and ban users. Until then it does nothing in this chat.",
   "matter.job_failed": "Telegram refused a request", "matter.job_failed.help": "The bot tried and gave up. The reason from Telegram is below.",
